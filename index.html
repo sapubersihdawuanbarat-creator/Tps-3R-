@@ -49,7 +49,19 @@
             animation: fadeIn 0.2s ease-out forwards;
         }
     </style>
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#059669">
+
+    
 </head>
+    <script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+    </script>
+    
 <body class="text-slate-800 antialiased min-h-screen flex flex-col">
 
     <!-- Container Notifikasi Toast -->
