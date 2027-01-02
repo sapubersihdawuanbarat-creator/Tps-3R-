@@ -1060,4 +1060,63 @@
         renderAll();
     </script>
 </body>
+    <script>
+  const SYNC_URL = 'TEMPEL_URL_WEB_APP_DISINI';
+  const SYNC_TOKEN = 'TPS3R-RAHASIA-2027'; // Harus sama persis dengan di Apps Script
+
+  // 1. Tarik data dari Google Sheet saat aplikasi dibuka
+  async function pullFromSheet() {
+    if (!SYNC_URL || SYNC_URL.includes('TEMPEL_URL')) return;
+    try {
+      const res = await fetch(SYNC_URL);
+      const json = await res.json();
+      if (json.status === 'ok' && json.data) {
+        let changed = false;
+        for (const [key, val] of Object.entries(json.data)) {
+          if (localStorage.getItem(key) !== val) {
+            localStorage.setItem(key, val);
+            changed = true;
+          }
+        }
+        if (changed && !sessionStorage.getItem('synced_once')) {
+          sessionStorage.setItem('synced_once', '1');
+          location.reload();
+        }
+      }
+    } catch (e) {
+      console.log('Offline / gagal tarik data:', e);
+    }
+  }
+
+  // 2. Kirim semua data localStorage ke Google Sheet
+  async function pushToSheet() {
+    if (!SYNC_URL || SYNC_URL.includes('TEMPEL_URL')) return;
+    const allData = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      allData[k] = localStorage.getItem(k);
+    }
+    try {
+      await fetch(SYNC_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ token: SYNC_TOKEN, data: allData })
+      });
+    } catch (e) {
+      console.log('Gagal kirim ke Sheet:', e);
+    }
+  }
+
+  // Otomatis kirim setiap kali aplikasi menyimpan perubahan ke localStorage
+  const origSetItem = localStorage.setItem.bind(localStorage);
+  let syncTimer = null;
+  localStorage.setItem = function(key, value) {
+    origSetItem(key, value);
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(pushToSheet, 1500);
+  };
+
+  window.addEventListener('load', pullFromSheet);
+</script>
+
 </html>
