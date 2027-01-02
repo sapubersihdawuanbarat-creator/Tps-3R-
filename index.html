@@ -1,717 +1,345 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kas Iuran Warga &amp; Penjualan Limbah</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Catatan Iuran Warga</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --primary: #0f766e;
+      --primary-hover: #115e59;
+      --paid-bg: #dcfce7;
+      --paid-text: #166534;
+      --unpaid-bg: #fee2e2;
+      --unpaid-text: #991b1b;
+      --border: #e5e7eb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    .container { max-width: 1060px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; gap: 12px;
+      justify-content: space-between; align-items: center;
+      margin-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: 1.4rem; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-top: 2px; }
+    .controls, .toolbar {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    }
+    input, select, button {
+      padding: 8px 12px; border-radius: 8px;
+      border: 1px solid var(--border); font-size: 0.92rem;
+    }
+    button {
+      background: var(--primary); color: #fff; border: none;
+      cursor: pointer; font-weight: 600;
+    }
+    button:hover { background: var(--primary-hover); }
+    button.secondary { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    button.secondary:hover { background: #f9fafb; }
+    .stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px; margin-bottom: 16px;
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px;
+    }
+    .card .label { font-size: 0.82rem; color: var(--muted); }
+    .card .value { font-size: 1.25rem; font-weight: 700; margin-top: 4px; }
+    .toolbar { margin-bottom: 12px; }
+    .toolbar input[type="search"] { flex: 1; min-width: 200px; }
+    .table-wrap {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; min-width: 680px; }
+    th, td {
+      padding: 10px 12px; border-bottom: 1px solid var(--border);
+      text-align: left; font-size: 0.92rem;
+    }
+    th { background: #f9fafb; font-weight: 600; }
+    .badge {
+      display: inline-block; padding: 3px 9px; border-radius: 999px;
+      font-size: 0.78rem; font-weight: 600;
+    }
+    .paid { background: var(--paid-bg); color: var(--paid-text); }
+    .unpaid { background: var(--unpaid-bg); color: var(--unpaid-text); }
+    .actions { display: flex; gap: 6px; }
+    .actions button { padding: 5px 9px; font-size: 0.82rem; }
+    .add-form {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px; margin-bottom: 14px;
+    }
+  </style>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen">
-    <div class="max-w-7xl mx-auto px-4 py-6 space-y-6">
-        <header class="flex flex-wrap items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-            <div>
-                <h1 class="text-xl font-bold text-slate-900">Kas Iuran Warga &amp; Penjualan Limbah</h1>
-                <p class="text-sm text-slate-500">132 data warga siap pakai • Backup JSON, CSV, dan Google Sheets.</p>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-                <input id="input-periode" type="month" value="2027-01" class="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white">
-                <button id="btn-salin-bulan" type="button" class="px-3 py-2 text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors">Salin Bulan Lalu</button>
-                <button id="btn-backup-json" type="button" class="px-3 py-2 text-sm font-medium bg-sky-600 hover:bg-sky-700 text-white rounded-xl transition-colors">Backup JSON</button>
-                <label class="px-3 py-2 text-sm font-medium bg-slate-800 hover:bg-slate-900 text-white rounded-xl transition-colors cursor-pointer">
-                    Restore JSON
-                    <input id="input-restore-json" type="file" accept="application/json,.json" class="hidden">
-                </label>
-                <button id="btn-ekspor-csv" type="button" class="px-3 py-2 text-sm font-medium bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl transition-colors">Ekspor CSV</button>
-                <button id="btn-sync-sheets" type="button" class="px-3 py-2 text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl transition-colors">Sync Sheets</button>
-                <button id="btn-refresh-sheets" type="button" class="px-3 py-2 text-sm font-medium bg-indigo-100 hover:bg-indigo-200 text-indigo-800 rounded-xl transition-colors">Refresh Sheets</button>
-                <button id="btn-sheets-config" type="button" class="px-3 py-2 text-sm font-medium bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl transition-colors">Atur Sheets</button>
-            </div>
-        </header>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Catatan Iuran Warga</h1>
+        <div class="subtitle">Tersimpan otomatis di browser (localStorage)</div>
+      </div>
+      <div class="controls">
+        <input type="month" id="periode" value="2027-01" />
+        <button class="secondary" id="copyPrevBtn">Salin Bulan Lalu</button>
+        <button class="secondary" id="exportCsvBtn">Ekspor CSV</button>
+      </div>
+    </header>
 
-        <section id="stats-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></section>
+    <section class="stats">
+      <div class="card">
+        <div class="label">Total Target Iuran</div>
+        <div class="value" id="statTarget">Rp0</div>
+      </div>
+      <div class="card">
+        <div class="label">Sudah Bayar</div>
+        <div class="value" id="statPaid">Rp0</div>
+      </div>
+      <div class="card">
+        <div class="label">Belum Bayar</div>
+        <div class="value" id="statUnpaid">Rp0</div>
+      </div>
+      <div class="card">
+        <div class="label">Progres Warga</div>
+        <div class="value" id="statCount">0 / 0</div>
+      </div>
+    </section>
 
-        <div class="flex gap-2 border-b border-slate-200">
-            <button id="tab-btn-iuran" type="button" class="px-5 py-2.5 text-sm font-semibold rounded-t-xl border-b-2 transition-colors border-emerald-600 text-emerald-700 bg-white">Iuran Warga</button>
-            <button id="tab-btn-limbah" type="button" class="px-5 py-2.5 text-sm font-semibold rounded-t-xl border-b-2 transition-colors border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-100/70">Penjualan Limbah</button>
-        </div>
+    <section class="card add-form">
+      <input type="text" id="newNama" placeholder="Nama warga" />
+      <input type="text" id="newWilayah" placeholder="Wilayah / RT" />
+      <input type="number" id="newNominal" placeholder="Nominal (Rp)" min="0" step="1000" />
+      <button id="addBtn">+ Tambah Warga</button>
+    </section>
 
-        <section id="panel-iuran" class="space-y-4">
-            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-                <form id="form-tambah-warga" class="grid grid-cols-1 md:grid-cols-4 gap-3">
-                    <input id="add-nama" type="text" required placeholder="Nama warga" class="px-3 py-2 text-sm border border-slate-300 rounded-xl">
-                    <input id="add-wilayah" type="text" required placeholder="Wilayah / RT (mis. RT 001/008)" class="px-3 py-2 text-sm border border-slate-300 rounded-xl">
-                    <input id="add-nominal" type="number" min="0" required placeholder="Nominal (Rp)" class="px-3 py-2 text-sm border border-slate-300 rounded-xl">
-                    <button type="submit" class="px-4 py-2 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl transition-colors">+ Tambah Warga</button>
-                </form>
+    <section class="toolbar">
+      <input type="search" id="searchInput" placeholder="Cari nama atau wilayah..." />
+      <select id="wilayahFilter"><option value="">Semua Wilayah/RT</option></select>
+      <select id="statusFilter">
+        <option value="all">Semua Status</option>
+        <option value="paid">Sudah Bayar</option>
+        <option value="unpaid">Belum Bayar</option>
+      </select>
+    </section>
 
-                <div class="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-100">
-                    <input id="search-warga" type="search" placeholder="Cari nama warga..." class="px-3 py-1.5 text-sm border border-slate-300 rounded-xl flex-1 min-w-[180px]">
-                    <select id="filter-wilayah" class="px-3 py-1.5 text-sm border border-slate-300 rounded-xl bg-white">
-                        <option value="">Semua Wilayah</option>
-                    </select>
-                    <select id="filter-status" class="px-3 py-1.5 text-sm border border-slate-300 rounded-xl bg-white">
-                        <option value="">Semua Status</option>
-                        <option value="lunas">Lunas</option>
-                        <option value="belum">Belum Bayar</option>
-                    </select>
-                    <button id="btn-toggle-all" type="button" class="px-3 py-1.5 text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl">Buka/Tutup Semua</button>
-                </div>
-            </div>
+    <section class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>No</th>
+            <th>Nama</th>
+            <th>Wilayah / RT</th>
+            <th>Nominal</th>
+            <th>Status</th>
+            <th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </section>
+  </div>
 
-            <div id="iuran-groups-container" class="space-y-3"></div>
-        </section>
+  <script>
+    const SEED_DATA = [
+      ["dadi Mulyadi","RT 001/008",30000],["Sunaryo","RT 001/008",30000],["Sam-Sam","RT 001/008",30000],
+      ["Edi","RT 001/008",30000],["Roni","RT 001/008",30000],["Dadi Haryadi","RT 001/008",30000],
+      ["Ucu Suratman","RT 001/008",20000],["Nanang","RT 001/008",20000],["Es krim","RT 001/008",20000],
+      ["Laundri","RT 001/008",20000],["T. Iis","RT 001/008",30000],["Heru","RT 001/008",50000],
+      ["Empud","RT 001/008",30000],["Entang","RT 002/008",30000],["Mamah Uu","RT 002/008",30000],
+      ["Asep Mikdar","RT 002/008",30000],["Bu Edeh","RT 002/008",30000],["Dadan Samsidar","RT 002/008",35000],
+      ["Encum","RT 002/008",20000],["Kuningan","RT 002/008",20000],["Udin","RT 002/008",30000],
+      ["Amar","RT 003/008",30000],["Ust. Uas","RT 003/008",30000],["Hendra","RT 003/008",30000],
+      ["Pa Lili","RT 003/008",30000],["Andri / Gina","RT 003/008",40000],["Bu Enur","RT 003/008",30000],
+      ["Endah","RT 003/008",30000],["empud","RT 003/008",30000],["Engkus","RT 003/008",30000],
+      ["hendah","RT 003/008",30000],["Hô. Robiah","RT 02/07",30000],["Pa Upen","RT 02/07",40000],
+      ["Enas","RT 02/07",20000],["Atin / Dara","RT 02/07",30000],["H. Oji","RT 02/07",30000],
+      ["Mimin","RT 02/07",30000],["teh Mala","RT 02/07",25000],["Ujang","RT 02/07",30000],
+      ["Rohim","RT 003/07",30000],["Kusmiati","RT 003/07",30000],["Empat","RT 003/07",20000],
+      ["Ace","RT 003/07",40000],["Hendra","RT 003/07",40000],["Eros","RT 003/07",30000],
+      ["Rahmat","RT 003/07",30000],["Saman","RT 003/07",40000],["Yuyu","RT 003/07",30000],
+      ["Jejen","RT 003/07",30000],["Tk. Aep","RT 003/07",30000],["Iwan","RT 003/07",30000],
+      ["Johan","RT 003/07",35000],["geger","RT 003/07",50000],["dera","RT 003/07",30000],
+      ["ibu teti","RT 003/07",50000],["Asep ato","RT 003/007",50000],["Daniel","RT 04/07",40000],
+      ["Ma Ii","RT 04/07",40000],["Mitra","RT 04/07",40000],["Elin","RT 04/07",40000],
+      ["Rw. Engkus","RT 04/07",30000],["Hayati","RT 04/07",40000],["Ma Enok","RT 04/07",50000],
+      ["Masanah","RT 04/07",30000],["pak wahyu","RT 04/07",50000],["Acih","Payuyon",25000],
+      ["Ani","Payuyon",25000],["Elsa","Payuyon",30000],["Ma Endah","Payuyon",25000],
+      ["Teteh Novi","Payuyon",25000],["Rapin","Payuyon",30000],["Vina","Payuyon",30000],
+      ["Tia","Payuyon",30000],["Ucu","Payuyon",30000],["Asmita","Payuyon",30000],
+      ["H. Obay","Payuyon",30000],["Lotek","Payuyon",30000],["Utom","Payuyon",30000],
+      ["Masjid","Payuyon",30000],["Devi","Payuyon",30000],["Ami","Payuyon",0],
+      ["Neng Nde","Payuyon",30000],["Batak","Payuyon",50000],["Viar","Payuyon",50000],
+      ["Unyil","Lembar Tanpa Judul",30000],["Riah","Lembar Tanpa Judul",30000],
+      ["Epul","Lembar Tanpa Judul",30000],["Dewi","Lembar Tanpa Judul",30000],
+      ["Wa Erun","Lembar Tanpa Judul",30000],["Bilqis","Lembar Tanpa Judul",30000],
+      ["Mista","Daftar Nama Tambahan",30000],["Wanda","Daftar Nama Tambahan",30000],
+      ["Iyon","Daftar Nama Tambahan",30000],["Dacih","Daftar Nama Tambahan",30000],
+      ["Atih","Daftar Nama Tambahan",30000],["Nia","Daftar Nama Tambahan",30000],
+      ["Salip","Daftar Nama Tambahan",30000],["Aa","Daftar Nama Tambahan",30000],
+      ["Nani","Daftar Nama Tambahan",30000],["Novi","Daftar Nama Tambahan",30000],
+      ["Sati","Daftar Nama Tambahan",30000],["Tompel","Daftar Nama Tambahan",30000],
+      ["Yogas","Daftar Nama Tambahan",30000],["Ai","Daftar Nama Tambahan",30000],
+      ["Jajang","Daftar Nama Tambahan",30000],["Darmin","Daftar Nama Tambahan",30000],
+      ["Aas","Daftar Nama Tambahan",30000],["Eva","Daftar Nama Tambahan",30000],
+      ["Cici","Daftar Nama Tambahan",30000],["Eem","Daftar Nama Tambahan",30000],
+      ["Darya","Daftar Nama Tambahan",30000],["Wahyu","Daftar Nama Tambahan",30000],
+      ["Awis","Daftar Nama Tambahan",30000],["Imam","Daftar Nama Tambahan",30000],
+      ["Sela","Daftar Nama Tambahan",30000],["Kayah","Daftar Nama Tambahan",30000],
+      ["Dayat","Daftar Nama Tambahan",30000],["Agus","Daftar Nama Tambahan",30000],
+      ["H. Ami","Daftar Nama Tambahan",30000],["Omih","Daftar Nama Tambahan",30000],
+      ["ma enat","kamuning",30000],["ibu aas","kamuning",30000],["teh emis","kamuning",30000],
+      ["ibu idoh","kamuning",30000],["kontrakan","kamuning",30000],
+      ["sayuran","payuyon perbatasan",30000],["ibu isum","payuyon perbatasan",30000],
+      ["pa jajang","payuyon gang masjid",30000],["lotek","payuyon depan jalan",40000],
+      ["tahu","payuyon depan jalan",30000],["entin","payuyon depan jalan",30000],
+      ["pesantren","Tegal wangi",100000]
+    ];
 
-        <section id="panel-limbah" class="hidden space-y-4">
-            <form id="form-tambah-limbah" class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm grid grid-cols-1 md:grid-cols-6 gap-3 items-center">
-                <input id="limbah-tanggal" type="date" class="px-3 py-2 text-sm border border-slate-300 rounded-xl">
-                <select id="limbah-jenis" class="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white">
-                    <option value="Plastik">Plastik</option>
-                    <option value="Kardus">Kardus</option>
-                    <option value="Besi/Logam">Besi/Logam</option>
-                    <option value="Kaca">Kaca</option>
-                    <option value="Lainnya">Lainnya</option>
-                </select>
-                <input id="limbah-berat" type="number" step="0.01" min="0" required placeholder="Berat / jumlah" class="px-3 py-2 text-sm border border-slate-300 rounded-xl">
-                <input id="limbah-harga" type="number" min="0" required placeholder="Harga satuan (Rp)" class="px-3 py-2 text-sm border border-slate-300 rounded-xl">
-                <input id="limbah-pembeli" type="text" placeholder="Pembeli / catatan" class="px-3 py-2 text-sm border border-slate-300 rounded-xl">
-                <div class="flex items-center justify-between gap-2">
-                    <span id="limbah-preview-subtotal" class="text-xs font-bold text-amber-700">Rp 0</span>
-                    <button type="submit" class="px-3 py-2 text-sm font-semibold bg-amber-500 hover:bg-amber-600 text-white rounded-xl transition-colors">Simpan</button>
-                </div>
-            </form>
+    const fmt = (n) => "Rp" + Number(n || 0).toLocaleString("id-ID");
+    const periodeEl = document.getElementById("periode");
+    const storageKey = (p) => `iuran_warga_${p}`;
 
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
-                <table class="w-full text-left border-collapse">
-                    <thead>
-                        <tr class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500 font-semibold">
-                            <th class="py-2.5 px-4 text-center w-12">No</th>
-                            <th class="py-2.5 px-4">Tanggal</th>
-                            <th class="py-2.5 px-4">Jenis</th>
-                            <th class="py-2.5 px-4 text-right">Berat</th>
-                            <th class="py-2.5 px-4 text-right">Harga</th>
-                            <th class="py-2.5 px-4 text-right">Subtotal</th>
-                            <th class="py-2.5 px-4">Pembeli</th>
-                            <th class="py-2.5 px-4 text-center">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tbody-limbah" class="divide-y divide-slate-100 text-sm"></tbody>
-                    <tfoot class="bg-slate-50 border-t border-slate-200 text-sm font-bold">
-                        <tr>
-                            <td colspan="3" class="py-2.5 px-4 text-right">Total</td>
-                            <td id="tfoot-limbah-berat" class="py-2.5 px-4 text-right">0</td>
-                            <td></td>
-                            <td id="tfoot-limbah-total" class="py-2.5 px-4 text-right text-amber-700">Rp 0</td>
-                            <td colspan="2"></td>
-                        </tr>
-                    </tfoot>
-                </table>
-                <p id="empty-limbah" class="hidden py-8 text-center text-sm text-slate-400">Belum ada transaksi limbah pada periode ini.</p>
-            </div>
-        </section>
-    </div>
+    function loadMonth(p) {
+      const raw = localStorage.getItem(storageKey(p));
+      if (raw) return JSON.parse(raw);
+      const seeded = SEED_DATA.map(([nama, wilayah, nominal], i) => ({
+        id: i + 1, nama, wilayah, nominal, paid: false
+      }));
+      localStorage.setItem(storageKey(p), JSON.stringify(seeded));
+      return seeded;
+    }
 
-    <!-- Modal Edit Warga -->
-    <div id="modal-edit" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center p-4 z-50">
-        <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl">
-            <div class="flex items-center justify-between">
-                <h2 class="text-base font-bold text-slate-900">Edit Data Warga</h2>
-                <button id="btn-close-edit" type="button" class="text-slate-400 hover:text-slate-600 text-lg">&times;</button>
-            </div>
-            <form id="form-edit-warga" class="space-y-3">
-                <input id="edit-id" type="hidden">
-                <input id="edit-nama" type="text" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl">
-                <input id="edit-wilayah" type="text" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl">
-                <input id="edit-nominal" type="number" min="0" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl">
-                <div class="flex justify-end gap-2 pt-2">
-                    <button id="btn-cancel-edit" type="button" class="px-4 py-2 text-sm bg-slate-100 rounded-xl">Batal</button>
-                    <button type="submit" class="px-4 py-2 text-sm bg-emerald-600 text-white rounded-xl">Simpan</button>
-                </div>
-            </form>
-        </div>
-    </div>
+    function saveMonth(p, data) {
+      localStorage.setItem(storageKey(p), JSON.stringify(data));
+    }
 
-    <!-- Modal Konfirmasi Hapus -->
-    <div id="modal-hapus" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center p-4 z-50">
-        <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-xl">
-            <h2 class="text-base font-bold text-slate-900">Konfirmasi Hapus</h2>
-            <p id="hapus-pesan" class="text-sm text-slate-600"></p>
-            <div class="flex justify-end gap-2">
-                <button id="btn-batal-hapus" type="button" class="px-4 py-2 text-sm bg-slate-100 rounded-xl">Batal</button>
-                <button id="btn-ya-hapus" type="button" class="px-4 py-2 text-sm bg-rose-600 text-white rounded-xl">Ya, Hapus</button>
-            </div>
-        </div>
-    </div>
+    function populateWilayah(data) {
+      const sel = document.getElementById("wilayahFilter");
+      const current = sel.value;
+      const areas = [...new Set(data.map(d => d.wilayah))].sort();
+      sel.innerHTML = `<option value="">Semua Wilayah/RT</option>` +
+        areas.map(a => `<option value="${a}">${a}</option>`).join("");
+      sel.value = areas.includes(current) ? current : "";
+    }
 
-    <!-- Modal Restore JSON -->
-    <div id="modal-restore" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center p-4 z-50">
-        <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl">
-            <h2 class="text-base font-bold text-slate-900">Restore Data JSON</h2>
-            <p id="restore-summary" class="text-sm text-slate-600"></p>
-            <div class="flex flex-col sm:flex-row justify-end gap-2 pt-2">
-                <button id="btn-cancel-restore" type="button" class="px-4 py-2 text-sm bg-slate-100 rounded-xl">Batal</button>
-                <button id="btn-merge-restore" type="button" class="px-4 py-2 text-sm bg-sky-600 text-white rounded-xl">Gabungkan (Merge)</button>
-                <button id="btn-overwrite-restore" type="button" class="px-4 py-2 text-sm bg-rose-600 text-white rounded-xl">Timpa Semua</button>
-            </div>
-        </div>
-    </div>
+    function render() {
+      const p = periodeEl.value || "2027-01";
+      const data = loadMonth(p);
+      populateWilayah(data);
 
-    <!-- Modal Pengaturan Google Sheets -->
-    <div id="modal-sheets" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center p-4 z-50">
-        <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl">
-            <div class="flex items-center justify-between">
-                <h2 class="text-base font-bold text-slate-900">Pengaturan Google Sheets</h2>
-                <button id="btn-close-sheets" type="button" class="text-slate-400 hover:text-slate-600 text-lg">&times;</button>
-            </div>
-            <form id="form-sheets-config" class="space-y-3">
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Web App URL (Google Apps Script)</label>
-                    <input id="sheets-url" type="url" required placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Token Opsional</label>
-                    <input id="sheets-token" type="text" placeholder="Kosongkan jika tidak dipakai" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl">
-                </div>
-                <div class="flex justify-end gap-2 pt-2">
-                    <button id="btn-cancel-sheets" type="button" class="px-4 py-2 text-sm bg-slate-100 rounded-xl">Batal</button>
-                    <button type="submit" class="px-4 py-2 text-sm bg-indigo-600 text-white rounded-xl">Simpan</button>
-                </div>
-            </form>
-        </div>
-    </div>
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const area = document.getElementById("wilayahFilter").value;
+      const status = document.getElementById("statusFilter").value;
 
-    <div id="toast" class="fixed bottom-5 right-5 hidden px-4 py-2.5 rounded-xl text-sm font-medium text-white shadow-lg z-50"></div>
+      const filtered = data.filter(d => {
+        const matchQ = !q || d.nama.toLowerCase().includes(q) || d.wilayah.toLowerCase().includes(q);
+        const matchA = !area || d.wilayah === area;
+        const matchS = status === "all" || (status === "paid" ? d.paid : !d.paid);
+        return matchQ && matchA && matchS;
+      });
 
-    <script>
-        const STORAGE_KEY = 'kas_warga_limbah_v1';
-        const SHEETS_CONFIG_KEY = 'kas_warga_limbah_sheets_v1';
-        const INITIAL_PERIODE = '2027-01';
+      const target = filtered.reduce((s, d) => s + Number(d.nominal || 0), 0);
+      const paidSum = filtered.filter(d => d.paid).reduce((s, d) => s + Number(d.nominal || 0), 0);
+      const unpaidSum = target - paidSum;
+      const paidCount = filtered.filter(d => d.paid).length;
 
-        const RAW_WARGA = [
-            ['dadi Mulyadi','RT 001/008',30000],['Sunaryo','RT 001/008',30000],['Sam-Sam','RT 001/008',30000],
-            ['Edi','RT 001/008',30000],['Roni','RT 001/008',30000],['Dadi Haryadi','RT 001/008',30000],
-            ['Ucu Suratman','RT 001/008',20000],['Nanang','RT 001/008',20000],['Es krim','RT 001/008',20000],
-            ['Laundri','RT 001/008',20000],['T. Iis','RT 001/008',30000],['Heru','RT 001/008',50000],
-            ['Empud','RT 001/008',30000],['Entang','RT 002/008',30000],['Mamah Uu','RT 002/008',30000],
-            ['Asep Mikdar','RT 002/008',30000],['Bu Edeh','RT 002/008',30000],['Dadan Samsidar','RT 002/008',35000],
-            ['Encum','RT 002/008',20000],['Kuningan','RT 002/008',20000],['Udin','RT 002/008',30000],
-            ['Amar','RT 003/008',30000],['Ust. Uas','RT 003/008',30000],['Hendra','RT 003/008',30000],
-            ['Pa Lili','RT 003/008',30000],['Andri / Gina','RT 003/008',40000],['Bu Enur','RT 003/008',30000],
-            ['Endah','RT 003/008',30000],['empud','RT 003/008',30000],['Engkus','RT 003/008',30000],
-            ['hendah','RT 003/008',30000],['Hô. Robiah','RT 02/07',30000],['Pa Upen','RT 02/07',40000],
-            ['Enas','RT 02/07',20000],['Atin / Dara','RT 02/07',30000],['H. Oji','RT 02/07',30000],
-            ['Mimin','RT 02/07',30000],['teh Mala','RT 02/07',25000],['Ujang','RT 02/07',30000],
-            ['Rohim','RT 003/07',30000],['Kusmiati','RT 003/07',30000],['Empat','RT 003/07',20000],
-            ['Ace','RT 003/07',40000],['Hendra','RT 003/07',40000],['Eros','RT 003/07',30000],
-            ['Rahmat','RT 003/07',30000],['Saman','RT 003/07',40000],['Yuyu','RT 003/07',30000],
-            ['Jejen','RT 003/07',30000],['Tk. Aep','RT 003/07',30000],['Iwan','RT 003/07',30000],
-            ['Johan','RT 003/07',35000],['geger','RT 003/07',50000],['dera','RT 003/07',30000],
-            ['ibu teti','RT 003/07',50000],['Asep ato','RT 003/007',50000],['Daniel','RT 04/07',40000],
-            ['Ma Ii','RT 04/07',40000],['Mitra','RT 04/07',40000],['Elin','RT 04/07',40000],
-            ['Rw. Engkus','RT 04/07',30000],['Hayati','RT 04/07',40000],['Ma Enok','RT 04/07',50000],
-            ['Masanah','RT 04/07',30000],['pak wahyu','RT 04/07',50000],['Acih','Payuyon',25000],
-            ['Ani','Payuyon',25000],['Elsa','Payuyon',30000],['Ma Endah','Payuyon',25000],
-            ['Teteh Novi','Payuyon',25000],['Rapin','Payuyon',30000],['Vina','Payuyon',30000],
-            ['Tia','Payuyon',30000],['Ucu','Payuyon',30000],['Asmita','Payuyon',30000],
-            ['H. Obay','Payuyon',30000],['Lotek','Payuyon',30000],['Utom','Payuyon',30000],
-            ['Masjid','Payuyon',30000],['Devi','Payuyon',30000],['Ami','Payuyon',0],
-            ['Neng Nde','Payuyon',30000],['Batak','Payuyon',50000],['Viar','Payuyon',50000],
-            ['Unyil','Lembar Tanpa Judul',30000],['Riah','Lembar Tanpa Judul',30000],['Epul','Lembar Tanpa Judul',30000],
-            ['Dewi','Lembar Tanpa Judul',30000],['Wa Erun','Lembar Tanpa Judul',30000],['Bilqis','Lembar Tanpa Judul',30000],
-            ['Mista','Daftar Nama Tambahan',30000],['Wanda','Daftar Nama Tambahan',30000],['Iyon','Daftar Nama Tambahan',30000],
-            ['Dacih','Daftar Nama Tambahan',30000],['Atih','Daftar Nama Tambahan',30000],['Nia','Daftar Nama Tambahan',30000],
-            ['Salip','Daftar Nama Tambahan',30000],['Aa','Daftar Nama Tambahan',30000],['Nani','Daftar Nama Tambahan',30000],
-            ['Novi','Daftar Nama Tambahan',30000],['Sati','Daftar Nama Tambahan',30000],['Tompel','Daftar Nama Tambahan',30000],
-            ['Yogas','Daftar Nama Tambahan',30000],['Ai','Daftar Nama Tambahan',30000],['Jajang','Daftar Nama Tambahan',30000],
-            ['Darmin','Daftar Nama Tambahan',30000],['Aas','Daftar Nama Tambahan',30000],['Eva','Daftar Nama Tambahan',30000],
-            ['Cici','Daftar Nama Tambahan',30000],['Eem','Daftar Nama Tambahan',30000],['Darya','Daftar Nama Tambahan',30000],
-            ['Wahyu','Daftar Nama Tambahan',30000],['Awis','Daftar Nama Tambahan',30000],['Imam','Daftar Nama Tambahan',30000],
-            ['Sela','Daftar Nama Tambahan',30000],['Kayah','Daftar Nama Tambahan',30000],['Dayat','Daftar Nama Tambahan',30000],
-            ['Agus','Daftar Nama Tambahan',30000],['H. Ami','Daftar Nama Tambahan',30000],['Omih','Daftar Nama Tambahan',30000],
-            ['ma enat','Kamuning',30000],['ibu aas','Kamuning',30000],['teh emis','Kamuning',30000],
-            ['ibu idoh','Kamuning',30000],['kontrakan','Kamuning',30000],['sayuran','Payuyon Perbatasan',30000],
-            ['ibu isum','Payuyon Perbatasan',30000],['pa jajang','Payuyon Gang Masjid',30000],['lotek','Payuyon Depan Jalan',40000],
-            ['tahu','Payuyon Depan Jalan',30000],['entin','Payuyon Depan Jalan',30000],['pesantren','Tegal Wangi',100000]
-        ];
+      document.getElementById("statTarget").textContent = fmt(target);
+      document.getElementById("statPaid").textContent = fmt(paidSum);
+      document.getElementById("statUnpaid").textContent = fmt(unpaidSum);
+      document.getElementById("statCount").textContent = `${paidCount} / ${filtered.length}`;
 
-        let store = { warga: {}, limbah: {} };
-        let sheetsConfig = { url: '', token: '' };
-        let currentPeriode = document.getElementById('input-periode').value || INITIAL_PERIODE;
-        let activeTab = 'iuran';
-        let collapsedGroups = {};
-        let pendingDelete = null;
-        let pendingRestoreData = null;
+      const tbody = document.getElementById("tableBody");
+      tbody.innerHTML = filtered.map((d, idx) => `
+        <tr>
+          <td>${idx + 1}</td>
+          <td>${d.nama}</td>
+          <td>${d.wilayah}</td>
+          <td>${fmt(d.nominal)}</td>
+          <td><span class="badge ${d.paid ? "paid" : "unpaid"}">${d.paid ? "Lunas" : "Belum"}</span></td>
+          <td class="actions">
+            <button onclick="togglePaid(${d.id})">${d.paid ? "Batal" : "Bayar"}</button>
+            <button class="secondary" onclick="editNominal(${d.id})">Edit Rp</button>
+          </td>
+        </tr>
+      `).join("");
+    }
 
-        function escapeHTML(str) {
-            return String(str ?? '')
-                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-        }
-        function fmtRp(num) { return 'Rp ' + (Number(num) || 0).toLocaleString('id-ID'); }
-        function fmtTglIndo(iso) {
-            if (!iso) return '-';
-            const d = new Date(iso + 'T00:00:00');
-            return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
-        }
-        function getTodayISO() { return new Date().toISOString().slice(0, 10); }
-        function genId(prefix) { return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`; }
+    window.togglePaid = (id) => {
+      const p = periodeEl.value;
+      const data = loadMonth(p).map(d => d.id === id ? { ...d, paid: !d.paid } : d);
+      saveMonth(p, data);
+      render();
+    };
 
-        function showToast(msg, type = 'success') {
-            const toast = document.getElementById('toast');
-            const colors = { success: 'bg-emerald-700', error: 'bg-rose-700', info: 'bg-slate-800' };
-            toast.className = `fixed bottom-5 right-5 px-4 py-2.5 rounded-xl text-sm font-medium text-white shadow-lg z-50 ${colors[type] || colors.info}`;
-            toast.textContent = msg;
-            toast.classList.remove('hidden');
-            clearTimeout(showToast._timer);
-            showToast._timer = setTimeout(() => toast.classList.add('hidden'), 2800);
-        }
+    window.editNominal = (id) => {
+      const p = periodeEl.value;
+      const data = loadMonth(p);
+      const item = data.find(d => d.id === id);
+      if (!item) return;
+      const next = prompt(`Nominal baru untuk ${item.nama}:`, item.nominal);
+      if (next === null) return;
+      const num = Math.max(0, Number(String(next).replace(/\D/g, "")) || 0);
+      item.nominal = num;
+      saveMonth(p, data);
+      render();
+    };
 
-        function buildSeedStore() {
-            return {
-                warga: {
-                    [INITIAL_PERIODE]: RAW_WARGA.map(([nama, wilayah, nominal], idx) => ({
-                        id: `w_seed_${idx + 1}`,
-                        nama,
-                        wilayah: wilayah.trim().replace(/\s+/g, ' '),
-                        nominal: Number(nominal) || 0,
-                        lunas: false,
-                        tanggalBayar: ''
-                    }))
-                },
-                limbah: { [INITIAL_PERIODE]: [] }
-            };
-        }
+    document.getElementById("addBtn").addEventListener("click", () => {
+      const nama = document.getElementById("newNama").value.trim();
+      const wilayah = document.getElementById("newWilayah").value.trim() || "Umum";
+      const nominal = Math.max(0, Number(document.getElementById("newNominal").value) || 0);
+      if (!nama) return alert("Masukkan nama warga.");
+      const p = periodeEl.value;
+      const data = loadMonth(p);
+      const nextId = data.reduce((m, d) => Math.max(m, d.id), 0) + 1;
+      data.push({ id: nextId, nama, wilayah, nominal, paid: false });
+      saveMonth(p, data);
+      document.getElementById("newNama").value = "";
+      document.getElementById("newNominal").value = "";
+      render();
+    });
 
-        function loadStore() {
-            try {
-                const raw = localStorage.getItem(STORAGE_KEY);
-                if (raw) {
-                    const parsed = JSON.parse(raw);
-                    store = {
-                        warga: parsed?.warga && typeof parsed.warga === 'object' ? parsed.warga : {},
-                        limbah: parsed?.limbah && typeof parsed.limbah === 'object' ? parsed.limbah : {}
-                    };
-                } else {
-                    store = buildSeedStore();
-                    saveStore();
-                }
-            } catch (_) {
-                store = buildSeedStore();
-            }
+    document.getElementById("copyPrevBtn").addEventListener("click", () => {
+      const [y, m] = periodeEl.value.split("-").map(Number);
+      const prevDate = new Date(y, m - 2, 1);
+      const prevKey = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, "0")}`;
+      const prevRaw = localStorage.getItem(storageKey(prevKey));
+      if (!prevRaw) return alert(`Data bulan ${prevKey} belum ada.`);
+      const copied = JSON.parse(prevRaw).map(d => ({ ...d, paid: false }));
+      saveMonth(periodeEl.value, copied);
+      render();
+    });
 
-            try {
-                const cfg = JSON.parse(localStorage.getItem(SHEETS_CONFIG_KEY) || '{}');
-                sheetsConfig = { url: cfg.url || '', token: cfg.token || '' };
-            } catch (_) {
-                sheetsConfig = { url: '', token: '' };
-            }
-        }
+    document.getElementById("exportCsvBtn").addEventListener("click", () => {
+      const p = periodeEl.value;
+      const data = loadMonth(p);
+      const rows = [["No", "Nama", "Wilayah", "Nominal", "Status"],
+        ...data.map((d, i) => [i + 1, d.nama, d.wilayah, d.nominal, d.paid ? "Lunas" : "Belum"])];
+      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `iuran-warga-${p}.csv`;
+      a.click();
+    });
 
-        function saveStore() {
-            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); }
-            catch (_) { showToast('Gagal menyimpan ke penyimpanan lokal.', 'error'); }
-        }
+    ["periode", "searchInput", "wilayahFilter", "statusFilter"].forEach(id =>
+      document.getElementById(id).addEventListener("input", render)
+    );
 
-        function saveSheetsConfig() { localStorage.setItem(SHEETS_CONFIG_KEY, JSON.stringify(sheetsConfig)); }
-        function getWargaList(p = currentPeriode) { if (!Array.isArray(store.warga[p])) store.warga[p] = []; return store.warga[p]; }
-        function getLimbahList(p = currentPeriode) { if (!Array.isArray(store.limbah[p])) store.limbah[p] = []; return store.limbah[p]; }
-
-        function validateStoreShape(data) {
-            return Boolean(data && typeof data === 'object' && data.warga && typeof data.warga === 'object' && data.limbah && typeof data.limbah === 'object');
-        }
-
-        function renderAll() { syncWilayahFilter(); renderStats(); renderIuranGroups(); renderLimbahTable(); }
-
-        function syncWilayahFilter() {
-            const select = document.getElementById('filter-wilayah');
-            const prev = select.value;
-            const wilayahs = [...new Set(getWargaList().map(w => w.wilayah).filter(Boolean))];
-            select.innerHTML = '<option value="">Semua Wilayah</option>' + wilayahs.map(w => `<option value="${escapeHTML(w)}">${escapeHTML(w)}</option>`).join('');
-            if (wilayahs.includes(prev)) select.value = prev;
-        }
-
-        function renderStats() {
-            const warga = getWargaList();
-            const limbah = getLimbahList();
-            const target = warga.reduce((s, w) => s + (Number(w.nominal) || 0), 0);
-            const lunas = warga.filter(w => w.lunas).reduce((s, w) => s + (Number(w.nominal) || 0), 0);
-            const totalLimbah = limbah.reduce((s, l) => s + (Number(l.subtotal) || (Number(l.berat) || 0) * (Number(l.harga) || 0)), 0);
-            document.getElementById('stats-container').innerHTML = `
-                <div class="bg-white p-4 rounded-2xl border border-slate-200"><p class="text-xs text-slate-500">Target Iuran (${warga.length} warga)</p><p class="text-lg font-bold text-slate-900 mt-1">${fmtRp(target)}</p></div>
-                <div class="bg-white p-4 rounded-2xl border border-slate-200"><p class="text-xs text-slate-500">Iuran Lunas</p><p class="text-lg font-bold text-emerald-700 mt-1">${fmtRp(lunas)}</p></div>
-                <div class="bg-white p-4 rounded-2xl border border-slate-200"><p class="text-xs text-slate-500">Penjualan Limbah</p><p class="text-lg font-bold text-amber-700 mt-1">${fmtRp(totalLimbah)}</p></div>
-                <div class="bg-white p-4 rounded-2xl border border-slate-200"><p class="text-xs text-slate-500">Total Kas Masuk</p><p class="text-lg font-bold text-slate-900 mt-1">${fmtRp(lunas + totalLimbah)}</p></div>
-            `;
-        }
-
-        function renderIuranGroups() {
-            const container = document.getElementById('iuran-groups-container');
-            const q = document.getElementById('search-warga').value.trim().toLowerCase();
-            const fWilayah = document.getElementById('filter-wilayah').value;
-            const fStatus = document.getElementById('filter-status').value;
-
-            const filtered = getWargaList().filter(w =>
-                (!q || String(w.nama).toLowerCase().includes(q)) &&
-                (!fWilayah || w.wilayah === fWilayah) &&
-                (!fStatus || (fStatus === 'lunas' ? w.lunas : !w.lunas))
-            );
-
-            container.innerHTML = '';
-            if (filtered.length === 0) {
-                container.innerHTML = '<div class="bg-white p-8 rounded-2xl border border-slate-200 text-center text-sm text-slate-400">Tidak ada data warga sesuai filter.</div>';
-                return;
-            }
-
-            const grouped = filtered.reduce((acc, item) => {
-                const key = item.wilayah || 'Tanpa Wilayah';
-                (acc[key] = acc[key] || []).push(item);
-                return acc;
-            }, {});
-
-            Object.keys(grouped).forEach(wilayah => {
-                const list = grouped[wilayah];
-                const isCollapsed = Boolean(collapsedGroups[wilayah]);
-                const countLunas = list.filter(w => w.lunas).length;
-                const subTarget = list.reduce((s, w) => s + (Number(w.nominal) || 0), 0);
-                const subLunas = list.filter(w => w.lunas).reduce((s, w) => s + (Number(w.nominal) || 0), 0);
-
-                const rowsHtml = list.map((w, idx) => `
-                    <tr class="hover:bg-slate-50/80">
-                        <td class="py-2.5 px-4 text-center text-slate-400 text-xs">${idx + 1}</td>
-                        <td class="py-2.5 px-4 font-medium text-slate-800">${escapeHTML(w.nama)}</td>
-                        <td class="py-2.5 px-4 text-right font-semibold">${fmtRp(w.nominal)}</td>
-                        <td class="py-2.5 px-4 text-center"><span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${w.lunas ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${w.lunas ? 'Lunas' : 'Belum'}</span></td>
-                        <td class="py-2.5 px-4 text-center text-slate-500 text-xs">${fmtTglIndo(w.tanggalBayar)}</td>
-                        <td class="py-2.5 px-4 text-center space-x-1 whitespace-nowrap">
-                            <button type="button" data-action="toggle" data-id="${escapeHTML(w.id)}" class="px-2.5 py-1 text-xs font-medium rounded-lg border ${w.lunas ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}">${w.lunas ? 'Batal' : 'Bayar'}</button>
-                            <button type="button" data-action="edit" data-id="${escapeHTML(w.id)}" class="px-2.5 py-1 text-xs font-medium rounded-lg border bg-slate-50 text-slate-700 border-slate-200">Edit</button>
-                            <button type="button" data-action="delete-warga" data-id="${escapeHTML(w.id)}" data-label="${escapeHTML(w.nama)}" class="px-2.5 py-1 text-xs font-medium rounded-lg border bg-rose-50 text-rose-700 border-rose-200">Hapus</button>
-                        </td>
-                    </tr>
-                `).join('');
-
-                const section = document.createElement('div');
-                section.className = 'bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden';
-                section.innerHTML = `
-                    <button type="button" data-toggle-group="${escapeHTML(wilayah)}" class="w-full px-4 py-3 bg-slate-50 hover:bg-slate-100/80 flex flex-wrap items-center justify-between gap-2 text-left transition-colors">
-                        <div class="flex items-center gap-2.5">
-                            <svg class="w-4 h-4 text-slate-500 transition-transform ${isCollapsed ? '-rotate-90' : ''}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
-                            <span class="font-bold text-slate-900 text-sm">${escapeHTML(wilayah)}</span>
-                            <span class="text-xs font-medium bg-slate-200/80 text-slate-700 px-2 py-0.5 rounded-full">${list.length} warga (${countLunas} lunas)</span>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                            <span class="text-slate-600">Target: <strong class="text-slate-900">${fmtRp(subTarget)}</strong></span>
-                            <span class="text-emerald-700">Lunas: <strong>${fmtRp(subLunas)}</strong></span>
-                            <span class="text-rose-700">Belum: <strong>${fmtRp(subTarget - subLunas)}</strong></span>
-                        </div>
-                    </button>
-                    <div class="${isCollapsed ? 'hidden' : 'block'} overflow-x-auto">
-                        <table class="w-full text-left border-collapse">
-                            <thead><tr class="bg-white border-b border-slate-100 text-[11px] uppercase tracking-wider text-slate-400 font-semibold"><th class="py-2.5 px-4 w-12 text-center">No</th><th class="py-2.5 px-4 min-w-[160px]">Nama Warga</th><th class="py-2.5 px-4 text-right min-w-[120px]">Nominal</th><th class="py-2.5 px-4 text-center min-w-[100px]">Status</th><th class="py-2.5 px-4 text-center min-w-[110px]">Tgl Bayar</th><th class="py-2.5 px-4 text-center min-w-[185px]">Aksi</th></tr></thead>
-                            <tbody class="divide-y divide-slate-100 text-sm">${rowsHtml}</tbody>
-                        </table>
-                    </div>
-                `;
-                container.appendChild(section);
-            });
-        }
-
-        function renderLimbahTable() {
-            const list = getLimbahList();
-            const tbody = document.getElementById('tbody-limbah');
-            const empty = document.getElementById('empty-limbah');
-            tbody.innerHTML = '';
-            let totalBerat = 0, totalUang = 0;
-
-            if (list.length === 0) {
-                empty.classList.remove('hidden');
-            } else {
-                empty.classList.add('hidden');
-                list.forEach((item, idx) => {
-                    const b = Number(item.berat) || 0, h = Number(item.harga) || 0, sub = Number(item.subtotal) || (b * h);
-                    totalBerat += b; totalUang += sub;
-                    const tr = document.createElement('tr');
-                    tr.className = 'hover:bg-amber-50/40 transition-colors';
-                    tr.innerHTML = `
-                        <td class="py-3 px-4 text-center text-slate-400 text-xs">${idx + 1}</td>
-                        <td class="py-3 px-4 text-slate-600 whitespace-nowrap">${fmtTglIndo(item.tanggal)}</td>
-                        <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">${escapeHTML(item.jenis)}</span></td>
-                        <td class="py-3 px-4 text-right font-medium text-slate-700">${b.toLocaleString('id-ID')}</td>
-                        <td class="py-3 px-4 text-right text-slate-600 whitespace-nowrap">${fmtRp(h)}</td>
-                        <td class="py-3 px-4 text-right font-bold text-amber-700 whitespace-nowrap">${fmtRp(sub)}</td>
-                        <td class="py-3 px-4 text-slate-500">${escapeHTML(item.pembeli || '-')}</td>
-                        <td class="py-3 px-4 text-center"><button type="button" data-action="delete-limbah" data-id="${escapeHTML(item.id)}" data-label="${escapeHTML(`${item.jenis} (${fmtRp(sub)})`)}" class="px-2.5 py-1 text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-colors">Hapus</button></td>
-                    `;
-                    tbody.appendChild(tr);
-                });
-            }
-            document.getElementById('tfoot-limbah-berat').textContent = totalBerat.toLocaleString('id-ID');
-            document.getElementById('tfoot-limbah-total').textContent = fmtRp(totalUang);
-        }
-
-        document.getElementById('iuran-groups-container').addEventListener('click', (e) => {
-            const groupBtn = e.target.closest('[data-toggle-group]');
-            if (groupBtn) { collapsedGroups[groupBtn.dataset.toggleGroup] = !collapsedGroups[groupBtn.dataset.toggleGroup]; renderIuranGroups(); return; }
-            const btn = e.target.closest('button[data-action]');
-            if (!btn) return;
-            const { action, id, label } = btn.dataset;
-            if (action === 'toggle') toggleBayar(id);
-            if (action === 'edit') openEditModal(id);
-            if (action === 'delete-warga') requestDelete('warga', id, label);
-        });
-
-        document.getElementById('tbody-limbah').addEventListener('click', (e) => {
-            const btn = e.target.closest('button[data-action="delete-limbah"]');
-            if (btn) requestDelete('limbah', btn.dataset.id, btn.dataset.label);
-        });
-
-        function toggleBayar(id) {
-            const item = getWargaList().find(w => w.id === id);
-            if (!item) return;
-            item.lunas = !item.lunas;
-            item.tanggalBayar = item.lunas ? getTodayISO() : '';
-            saveStore(); renderStats(); renderIuranGroups();
-            showToast(item.lunas ? `${item.nama} ditandai Lunas.` : `Status bayar ${item.nama} dibatalkan.`);
-        }
-
-        const modalEdit = document.getElementById('modal-edit');
-        function openEditModal(id) {
-            const item = getWargaList().find(w => w.id === id);
-            if (!item) return;
-            document.getElementById('edit-id').value = item.id;
-            document.getElementById('edit-nama').value = item.nama;
-            document.getElementById('edit-wilayah').value = item.wilayah;
-            document.getElementById('edit-nominal').value = item.nominal;
-            modalEdit.classList.remove('hidden'); modalEdit.classList.add('flex');
-        }
-        function closeEditModal() { modalEdit.classList.add('hidden'); modalEdit.classList.remove('flex'); }
-
-        document.getElementById('form-edit-warga').addEventListener('submit', (e) => {
-            e.preventDefault();
-            const item = getWargaList().find(w => w.id === document.getElementById('edit-id').value);
-            if (!item) return;
-            item.nama = document.getElementById('edit-nama').value.trim();
-            item.wilayah = document.getElementById('edit-wilayah').value.trim();
-            item.nominal = Math.max(0, Number(document.getElementById('edit-nominal').value) || 0);
-            saveStore(); closeEditModal(); renderAll();
-            showToast(`Data ${item.nama} diperbarui.`);
-        });
-
-        const modalHapus = document.getElementById('modal-hapus');
-        function requestDelete(type, id, label) {
-            pendingDelete = { type, id };
-            document.getElementById('hapus-pesan').innerHTML = `Yakin ingin menghapus <strong>${escapeHTML(label)}</strong> dari periode ini?`;
-            modalHapus.classList.remove('hidden'); modalHapus.classList.add('flex');
-        }
-        function closeHapusModal() { pendingDelete = null; modalHapus.classList.add('hidden'); modalHapus.classList.remove('flex'); }
-
-        document.getElementById('btn-ya-hapus').addEventListener('click', () => {
-            if (!pendingDelete) return;
-            if (pendingDelete.type === 'warga') store.warga[currentPeriode] = getWargaList().filter(w => w.id !== pendingDelete.id);
-            else store.limbah[currentPeriode] = getLimbahList().filter(l => l.id !== pendingDelete.id);
-            saveStore(); closeHapusModal(); renderAll();
-            showToast('Data dihapus.');
-        });
-
-        document.getElementById('form-tambah-warga').addEventListener('submit', (e) => {
-            e.preventDefault();
-            const nama = document.getElementById('add-nama').value.trim();
-            const wilayah = document.getElementById('add-wilayah').value.trim().replace(/\s+/g, ' ');
-            const nominal = Math.max(0, Number(document.getElementById('add-nominal').value) || 0);
-            if (!nama || !wilayah) return;
-            getWargaList().push({ id: genId('w'), nama, wilayah, nominal, lunas: false, tanggalBayar: '' });
-            saveStore(); e.target.reset(); renderAll();
-            showToast(`${nama} ditambahkan ke ${wilayah}.`);
-        });
-
-        function updateLimbahPreview() {
-            const b = Number(document.getElementById('limbah-berat').value) || 0;
-            const h = Number(document.getElementById('limbah-harga').value) || 0;
-            document.getElementById('limbah-preview-subtotal').textContent = fmtRp(b * h);
-        }
-        document.getElementById('limbah-berat').addEventListener('input', updateLimbahPreview);
-        document.getElementById('limbah-harga').addEventListener('input', updateLimbahPreview);
-
-        document.getElementById('form-tambah-limbah').addEventListener('submit', (e) => {
-            e.preventDefault();
-            const tanggal = document.getElementById('limbah-tanggal').value || getTodayISO();
-            const jenis = document.getElementById('limbah-jenis').value;
-            const berat = Math.max(0, Number(document.getElementById('limbah-berat').value) || 0);
-            const harga = Math.max(0, Number(document.getElementById('limbah-harga').value) || 0);
-            const pembeli = document.getElementById('limbah-pembeli').value.trim();
-            getLimbahList().push({ id: genId('l'), tanggal, jenis, berat, harga, subtotal: berat * harga, pembeli });
-            saveStore();
-            document.getElementById('limbah-berat').value = ''; document.getElementById('limbah-harga').value = ''; document.getElementById('limbah-pembeli').value = '';
-            updateLimbahPreview(); renderAll();
-            showToast(`Penjualan ${jenis} (${fmtRp(berat * harga)}) dicatat.`);
-        });
-
-        document.getElementById('btn-salin-bulan').addEventListener('click', () => {
-            const [y, m] = currentPeriode.split('-').map(Number);
-            if (!y || !m) return showToast('Format periode tidak valid.', 'error');
-            const prevDate = new Date(y, m - 2, 1);
-            const prevKey = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
-            const prevList = store.warga[prevKey];
-            if (!prevList?.length) return showToast(`Tidak ada data warga pada periode ${prevKey}.`, 'error');
-
-            const currentList = getWargaList();
-            const existing = new Set(currentList.map(w => `${w.nama.toLowerCase()}|${w.wilayah.toLowerCase()}`));
-            let added = 0;
-            prevList.forEach(w => {
-                const key = `${w.nama.toLowerCase()}|${w.wilayah.toLowerCase()}`;
-                if (!existing.has(key)) { currentList.push({ id: genId('w'), nama: w.nama, wilayah: w.wilayah, nominal: w.nominal, lunas: false, tanggalBayar: '' }); added++; }
-            });
-            saveStore(); renderAll();
-            showToast(added > 0 ? `${added} warga disalin dari ${prevKey}.` : `Semua warga dari ${prevKey} sudah ada.`);
-        });
-
-        document.getElementById('btn-backup-json').addEventListener('click', () => {
-            const blob = new Blob([JSON.stringify({ app: 'kas_warga_limbah', version: 1, exportedAt: new Date().toISOString(), data: store }, null, 2)], { type: 'application/json;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a'); a.href = url; a.download = `Backup_Kas_Warga_Limbah_${getTodayISO()}.json`; a.click();
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
-            showToast('File backup JSON berhasil diunduh.');
-        });
-
-        const modalRestore = document.getElementById('modal-restore');
-        function closeRestoreModal() { pendingRestoreData = null; modalRestore.classList.add('hidden'); modalRestore.classList.remove('flex'); }
-
-        document.getElementById('input-restore-json').addEventListener('change', async (e) => {
-            const file = e.target.files?.[0];
-            if (!file) return;
-            try {
-                const parsed = JSON.parse(await file.text());
-                const candidate = parsed?.data ? parsed.data : parsed;
-                if (!validateStoreShape(candidate)) return showToast('Format JSON tidak sesuai.', 'error');
-                const periodeCount = new Set([...Object.keys(candidate.warga), ...Object.keys(candidate.limbah)]).size;
-                pendingRestoreData = candidate;
-                document.getElementById('restore-summary').textContent = `Ditemukan ${periodeCount} periode pada file "${file.name}". Pilih cara pemulihan:`;
-                modalRestore.classList.remove('hidden'); modalRestore.classList.add('flex');
-            } catch (_) { showToast('File JSON rusak atau tidak valid.', 'error'); }
-            finally { e.target.value = ''; }
-        });
-
-        document.getElementById('btn-cancel-restore').addEventListener('click', closeRestoreModal);
-        document.getElementById('btn-overwrite-restore').addEventListener('click', () => {
-            if (!pendingRestoreData) return;
-            store = { warga: pendingRestoreData.warga, limbah: pendingRestoreData.limbah };
-            saveStore(); closeRestoreModal(); renderAll(); showToast('Data ditimpa dari backup JSON.');
-        });
-
-        function mergeMapById(targetMap, sourceMap, periodeOnly = '') {
-            if (!sourceMap || typeof sourceMap !== 'object') return;
-            for (const [periode, list] of Object.entries(sourceMap)) {
-                if (periodeOnly && periode !== periodeOnly) continue;
-                if (!Array.isArray(targetMap[periode])) targetMap[periode] = [];
-                const byId = new Map(targetMap[periode].map(item => [item.id, item]));
-                (Array.isArray(list) ? list : []).forEach(item => { if (item?.id) byId.set(item.id, { ...byId.get(item.id), ...item }); });
-                targetMap[periode] = Array.from(byId.values());
-            }
-        }
-
-        document.getElementById('btn-merge-restore').addEventListener('click', () => {
-            if (!pendingRestoreData) return;
-            mergeMapById(store.warga, pendingRestoreData.warga); mergeMapById(store.limbah, pendingRestoreData.limbah);
-            saveStore(); closeRestoreModal(); renderAll(); showToast('Data berhasil digabungkan (Merge).');
-        });
-
-        document.getElementById('btn-ekspor-csv').addEventListener('click', () => {
-            const warga = getWargaList(), limbah = getLimbahList();
-            const rows = [
-                [`LAPORAN IURAN WARGA & PENJUALAN LIMBAH - PERIODE ${currentPeriode}`], [],
-                ['BAGIAN 1: IURAN WARGA'], ['No', 'Nama Warga', 'Wilayah/RT', 'Nominal (Rp)', 'Status', 'Tanggal Bayar'],
-                ...warga.map((w, i) => [i + 1, w.nama, w.wilayah, w.nominal, w.lunas ? 'Lunas' : 'Belum Bayar', fmtTglIndo(w.tanggalBayar)])
-            ];
-            const totalLunas = warga.filter(w => w.lunas).reduce((s, w) => s + (Number(w.nominal) || 0), 0);
-            const totalBelum = warga.filter(w => !w.lunas).reduce((s, w) => s + (Number(w.nominal) || 0), 0);
-            rows.push(['', 'Total Iuran Sudah Bayar', '', totalLunas], ['', 'Total Iuran Belum Bayar', '', totalBelum], ['', 'Total Target Iuran', '', totalLunas + totalBelum], []);
-            rows.push(['BAGIAN 2: PENJUALAN LIMBAH'], ['No', 'Tanggal', 'Jenis Limbah', 'Berat/Jumlah', 'Harga Satuan (Rp)', 'Subtotal (Rp)', 'Pembeli/Catatan']);
-            limbah.forEach((l, i) => {
-                const sub = Number(l.subtotal) || (Number(l.berat) || 0) * (Number(l.harga) || 0);
-                rows.push([i + 1, fmtTglIndo(l.tanggal), l.jenis, l.berat, l.harga, sub, l.pembeli || '']);
-            });
-            const totalLimbah = limbah.reduce((s, l) => s + (Number(l.subtotal) || (Number(l.berat) || 0) * (Number(l.harga) || 0)), 0);
-            rows.push(['', '', 'Total Penjualan Limbah', '', '', totalLimbah], [], ['TOTAL KAS MASUK KESELURUHAN', totalLunas + totalLimbah]);
-            const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
-            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a'); a.href = url; a.download = `Laporan_Iuran_dan_Limbah_${currentPeriode}.csv`; a.click();
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
-            showToast('File CSV berhasil diunduh.');
-        });
-
-        const modalSheets = document.getElementById('modal-sheets');
-        function openSheetsModal() { document.getElementById('sheets-url').value = sheetsConfig.url || ''; document.getElementById('sheets-token').value = sheetsConfig.token || ''; modalSheets.classList.remove('hidden'); modalSheets.classList.add('flex'); }
-        function closeSheetsModal() { modalSheets.classList.add('hidden'); modalSheets.classList.remove('flex'); }
-
-        document.getElementById('btn-sheets-config').addEventListener('click', openSheetsModal);
-        document.getElementById('btn-close-sheets').addEventListener('click', closeSheetsModal);
-        document.getElementById('btn-cancel-sheets').addEventListener('click', closeSheetsModal);
-        document.getElementById('form-sheets-config').addEventListener('submit', (e) => {
-            e.preventDefault();
-            sheetsConfig = { url: document.getElementById('sheets-url').value.trim(), token: document.getElementById('sheets-token').value.trim() };
-            saveSheetsConfig(); closeSheetsModal(); showToast('Konfigurasi Google Sheets disimpan.');
-        });
-
-        document.getElementById('btn-sync-sheets').addEventListener('click', async () => {
-            if (!sheetsConfig.url.startsWith('https://')) { openSheetsModal(); return showToast('Atur URL Google Apps Script terlebih dahulu.', 'error'); }
-            try {
-                await fetch(sheetsConfig.url, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token: sheetsConfig.token, periode: currentPeriode, warga: getWargaList(), limbah: getLimbahList() }) });
-                showToast(`Periode ${currentPeriode} dikirim ke Google Sheets.`);
-            } catch (_) { showToast('Gagal sinkronisasi ke Google Sheets.', 'error'); }
-        });
-
-        document.getElementById('btn-refresh-sheets').addEventListener('click', async () => {
-            if (!sheetsConfig.url.startsWith('https://')) { openSheetsModal(); return showToast('Atur URL Google Apps Script terlebih dahulu.', 'error'); }
-            const btn = document.getElementById('btn-refresh-sheets'); btn.disabled = true; btn.textContent = 'Memuat...';
-            try {
-                const endpoint = new URL(sheetsConfig.url);
-                endpoint.searchParams.set('periode', currentPeriode);
-                if (sheetsConfig.token) endpoint.searchParams.set('token', sheetsConfig.token);
-                const res = await fetch(endpoint.toString(), { method: 'GET' });
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                const data = await res.json();
-                if (!data?.ok) throw new Error(data?.error || 'Respons Sheets tidak valid');
-                mergeMapById(store.warga, data.warga, currentPeriode); mergeMapById(store.limbah, data.limbah, currentPeriode);
-                saveStore(); renderAll(); showToast(`Data periode ${currentPeriode} diperbarui dari Google Sheets.`);
-            } catch (err) { showToast(`Gagal tarik Sheets: ${err.message}`, 'error'); }
-            finally { btn.disabled = false; btn.textContent = 'Refresh Sheets'; }
-        });
-
-        const tabBtnIuran = document.getElementById('tab-btn-iuran'), tabBtnLimbah = document.getElementById('tab-btn-limbah');
-        const panelIuran = document.getElementById('panel-iuran'), panelLimbah = document.getElementById('panel-limbah');
-        function switchTab(tab) {
-            activeTab = tab;
-            const activeCls = 'px-5 py-2.5 text-sm font-semibold rounded-t-xl border-b-2 transition-colors bg-white ';
-            const idleCls = 'px-5 py-2.5 text-sm font-semibold rounded-t-xl border-b-2 transition-colors border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-100/70';
-            panelIuran.classList.toggle('hidden', tab !== 'iuran'); panelLimbah.classList.toggle('hidden', tab === 'iuran');
-            tabBtnIuran.className = activeCls + (tab === 'iuran' ? 'border-emerald-600 text-emerald-700' : idleCls);
-            tabBtnLimbah.className = activeCls + (tab !== 'iuran' ? 'border-amber-500 text-amber-700' : idleCls);
-        }
-
-        tabBtnIuran.addEventListener('click', () => switchTab('iuran'));
-        tabBtnLimbah.addEventListener('click', () => switchTab('limbah'));
-        document.getElementById('input-periode').addEventListener('change', (e) => { currentPeriode = e.target.value || INITIAL_PERIODE; renderAll(); });
-        document.getElementById('search-warga').addEventListener('input', renderIuranGroups);
-        document.getElementById('filter-wilayah').addEventListener('change', renderIuranGroups);
-        document.getElementById('filter-status').addEventListener('change', renderIuranGroups);
-        document.getElementById('btn-toggle-all').addEventListener('click', () => {
-            const wilayahs = [...new Set(getWargaList().map(w => w.wilayah).filter(Boolean))];
-            const anyOpen = wilayahs.some(w => !collapsedGroups[w]);
-            wilayahs.forEach(w => { collapsedGroups[w] = anyOpen; });
-            renderIuranGroups();
-        });
-
-        document.getElementById('btn-close-edit').addEventListener('click', closeEditModal);
-        document.getElementById('btn-cancel-edit').addEventListener('click', closeEditModal);
-        document.getElementById('btn-batal-hapus').addEventListener('click', closeHapusModal);
-        modalEdit.addEventListener('click', (e) => { if (e.target === modalEdit) closeEditModal(); });
-        modalHapus.addEventListener('click', (e) => { if (e.target === modalHapus) closeHapusModal(); });
-        modalRestore.addEventListener('click', (e) => { if (e.target === modalRestore) closeRestoreModal(); });
-        modalSheets.addEventListener('click', (e) => { if (e.target === modalSheets) closeSheetsModal(); });
-
-        document.getElementById('limbah-tanggal').value = getTodayISO();
-        loadStore();
-        renderAll();
-    </script>
+    render();
+  </script>
 </body>
 </html>
