@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tps3r-v2';
+const CACHE_NAME = 'tps3r-v3';
 const ASSETS = [
   './',
   './index.html',
