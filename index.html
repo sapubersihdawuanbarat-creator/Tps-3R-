@@ -1059,63 +1059,85 @@
         loadStore();
         renderAll();
     </script>
-    <script>
-  const SYNC_URL = 'https://script.google.com/macros/s/AKfycbxUdUuk3Hg-VDrcfqCgsWHB_zYCUcLe1wRMFJ4oMJXvGK54cC1wZvRNTLDlgzoqfWWVAw/exec';
-  const SYNC_TOKEN = 'TPS3R-RAHASIA-2027'; // Harus sama persis dengan di Apps Script
+        <script>
+      const SYNC_URL = 'https://script.google.com/macros/s/AKfycbxUdUuk3Hg-VDrcfqCgsWHB_zYCUcLe1wRMFJ4oMJXvGK54cC1wZvRNTLDlgzoqfWWVAw/exec';
+      const SYNC_TOKEN = 'TPS3R-RAHASIA-2027';
 
-  // 1. Tarik data dari Google Sheet saat aplikasi dibuka
-  async function pullFromSheet() {
-    if (!SYNC_URL || SYNC_URL.includes('TEMPEL_URL')) return;
-    try {
-      const res = await fetch(SYNC_URL);
-      const json = await res.json();
-      if (json.status === 'ok' && json.data) {
-        let changed = false;
-        for (const [key, val] of Object.entries(json.data)) {
-          if (localStorage.getItem(key) !== val) {
-            localStorage.setItem(key, val);
-            changed = true;
+      const origSetItem = localStorage.setItem.bind(localStorage);
+      let syncTimer = null;
+      let isApplyingRemote = false;
+      let isPulling = false;
+
+      async function pullFromSheet() {
+        if (!SYNC_URL || SYNC_URL.includes('TEMPEL_URL') || isPulling) return;
+        isPulling = true;
+        try {
+          const sep = SYNC_URL.includes('?') ? '&' : '?';
+          const res = await fetch(`${SYNC_URL}${sep}t=${Date.now()}`, { cache: 'no-store' });
+          const json = await res.json();
+          if (json.status !== 'ok' || !json.data) return;
+
+          let changed = false;
+          isApplyingRemote = true;
+          for (const [key, val] of Object.entries(json.data)) {
+            if (localStorage.getItem(key) !== val) {
+              origSetItem(key, val);
+              changed = true;
+            }
           }
-        }
-        if (changed && !sessionStorage.getItem('synced_once')) {
-          sessionStorage.setItem('synced_once', '1');
-          location.reload();
+
+          if (changed && typeof loadStore === 'function' && typeof renderAll === 'function') {
+            loadStore();
+            renderAll();
+          }
+        } catch (e) {
+          console.log('Gagal tarik data:', e);
+        } finally {
+          isApplyingRemote = false;
+          isPulling = false;
         }
       }
-    } catch (e) {
-      console.log('Offline / gagal tarik data:', e);
-    }
-  }
 
-  // 2. Kirim semua data localStorage ke Google Sheet
-  async function pushToSheet() {
-    if (!SYNC_URL || SYNC_URL.includes('TEMPEL_URL')) return;
-    const allData = {};
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      allData[k] = localStorage.getItem(k);
-    }
-    try {
-      await fetch(SYNC_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ token: SYNC_TOKEN, data: allData })
-      });
-    } catch (e) {
-      console.log('Gagal kirim ke Sheet:', e);
-    }
-  }
+      async function pushToSheet() {
+        if (!SYNC_URL || SYNC_URL.includes('TEMPEL_URL')) return;
+        const allData = {};
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          allData[k] = localStorage.getItem(k);
+        }
+        try {
+          await fetch(SYNC_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ token: SYNC_TOKEN, data: allData })
+          });
+        } catch (e) {
+          console.log('Gagal kirim ke Sheet:', e);
+        }
+      }
 
-  // Otomatis kirim setiap kali aplikasi menyimpan perubahan ke localStorage
-  const origSetItem = localStorage.setItem.bind(localStorage);
-  let syncTimer = null;
-  localStorage.setItem = function(key, value) {
-    origSetItem(key, value);
-    clearTimeout(syncTimer);
-    syncTimer = setTimeout(pushToSheet, 1500);
-  };
+      localStorage.setItem = function(key, value) {
+        origSetItem(key, value);
+        if (isApplyingRemote) return;
+        clearTimeout(syncTimer);
+        syncTimer = setTimeout(pushToSheet, 1500);
+      };
 
-  window.addEventListener('load', pullFromSheet);
-</script>
+      function startSyncLoop() {
+        pullFromSheet();
+        setInterval(() => {
+          if (document.visibilityState === 'visible') {
+            pullFromSheet();
+          }
+        }, 15000);
+      }
+
+      if (document.readyState === 'complete') {
+        startSyncLoop();
+      } else {
+        window.addEventListener('load', startSyncLoop);
+      }
+    </script>
+
 </body>
 </html>
